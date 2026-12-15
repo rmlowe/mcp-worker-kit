@@ -1,0 +1,16 @@
+{
+  "name": "@rmlowe/mcp-worker-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "baselines": "sh setup.sh"
+  },
+  "devDependencies": {
+    "jose": "6.2.12"
+  }
+}
