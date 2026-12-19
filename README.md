@@ -36,6 +36,7 @@ All authenticated callers get the tools registered by the application. Identity-
 
 ```sh
 npm ci --ignore-scripts
+npm audit --audit-level=high
 npm run baselines
 npm test
 ```
