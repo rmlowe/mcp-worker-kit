@@ -30,7 +30,29 @@ Enable `nodejs_compat` in Wrangler. Keep the application's Access audience and s
 
 Unsupported modes and incomplete configuration return 404. With valid configuration, a mismatched Origin returns 403 before authentication. Missing or invalid credentials return 401. Responses carry `Cache-Control: private, no-store`.
 
-All authenticated callers get the tools registered by the application. Identity-specific tool permissions, including Home Climate's restricted service identity, are outside this version.
+## Optional service access
+
+By default the kit denies service assertions. To allow one Cloudflare Access service identity, configure a Service Auth policy on the Access application and supply a separate registration callback. For example, Home Climate can restrict Project Health to collection health.
+
+```js
+export const handleMcp = createMcpEndpoint({
+  name: 'home-climate',
+  version: '1.0.0',
+  registerTools: registerHouseholdTools,
+  service: {
+    clientIdBinding: 'MCP_PROJECT_HEALTH_CLIENT_ID',
+    registerTools(server, env) {
+      registerCollectionHealthTool(server, env);
+    },
+  },
+});
+```
+
+Both callbacks receive `(server, env, ctx, request)`. Only one runs per authenticated request. The fourth argument is the original request for application code that needs it. Never log or forward the incoming `Cf-Access-Jwt-Assertion` header or other credentials. Build outbound requests with fresh headers and add only the credentials required by the destination.
+
+In Access mode, the verified assertion must have an empty `sub` and a `common_name` exactly matching the client ID stored in the named Worker binding. A missing or invalid binding disables service access while user access continues. The client secret belongs on the calling Worker. Client ID headers alone grant no access.
+
+User assertions require a nonblank subject and no `common_name`. Mixed claims are rejected. Local bearer mode uses the normal registration callback. Register a shared tool in both callbacks if both callers need it. A service cannot list or invoke tools registered only for users.
 
 ## Run with Node 24, npm and Git
 
