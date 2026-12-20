@@ -18,19 +18,19 @@ export function mcpAuthConfig(env) {
   return { mode, issuer, audience };
 }
 
-export async function authenticateMcp(request, config) {
+export async function authenticateMcp(request, config, serviceClientId) {
   if (config.mode === 'bearer') {
     const authorization = request.headers.get('Authorization') ?? '';
-    if (!authorization.startsWith('Bearer ')) return false;
+    if (!authorization.startsWith('Bearer ')) return null;
     const encode = new TextEncoder();
     const hashes = await Promise.all([authorization.slice(7), config.token].map(
       token => crypto.subtle.digest('SHA-256', encode.encode(token))));
-    return timingSafeEqual(new Uint8Array(hashes[0]), new Uint8Array(hashes[1]));
+    return timingSafeEqual(new Uint8Array(hashes[0]), new Uint8Array(hashes[1])) ? 'user' : null;
   }
   // Managed OAuth's opaque bearer token is resolved by Access at the edge.
   // Only the signed assertion is usable here; no shared-token fallback in Access mode.
   const assertion = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!assertion || assertion.length > 16384) return false;
+  if (!assertion || assertion.length > 16384) return null;
   try {
     let keys = keySets.get(config.issuer);
     if (!keys) {
@@ -44,10 +44,16 @@ export async function authenticateMcp(request, config) {
       issuer: config.issuer, audience: config.audience, algorithms: ['RS256'],
       requiredClaims: ['exp', 'iat', 'sub'], clockTolerance: 0,
     });
-    return typeof payload.sub === 'string' && payload.sub.length > 0
-      && payload.iat <= Math.floor(Date.now() / 1000);
+    if (!(payload.iat <= Math.floor(Date.now() / 1000))) return null;
+    // Service assertions must never fall through to the user tool set.
+    if ('common_name' in payload || payload.sub === '') {
+      return payload.sub === '' && typeof serviceClientId === 'string'
+        && serviceClientId.length > 0 && serviceClientId.trim() === serviceClientId
+        && payload.common_name === serviceClientId ? 'service' : null;
+    }
+    return typeof payload.sub === 'string' && payload.sub.trim() ? 'user' : null;
   } catch {
     // Includes missing keys, network failures, invalid signatures and claims. Never log tokens.
-    return false;
+    return null;
   }
 }
