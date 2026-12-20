@@ -48,7 +48,7 @@ export const handleMcp = createMcpEndpoint({
 });
 ```
 
-Both callbacks receive `(server, env, ctx, request)`. Only one runs per authenticated request. The fourth argument is the original request for application code that needs it. Keep credentials out of logs and downstream requests.
+Both callbacks receive `(server, env, ctx, request)`. Only one runs per authenticated request. The fourth argument is the original request for application code that needs it. Never log or forward the incoming `Cf-Access-Jwt-Assertion` header or other credentials. Build outbound requests with fresh headers and add only the credentials required by the destination.
 
 In Access mode, the verified assertion must have an empty `sub` and a `common_name` exactly matching the client ID stored in the named Worker binding. A missing or invalid binding disables service access while user access continues. The client secret belongs on the calling Worker. Client ID headers alone grant no access.
 
